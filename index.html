@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <link rel="manifest" href="manifest.json">
+  <meta name ="viewport" content="width = device-width, initial-scale=1.0">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="apple-touch-icon" href="icon-192.png">
+
+  <meta charset="UTF-8">
+  <title>Movie App</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="controls">
+    <input type="text" v-model="searchQuery" placeholder="Search for movies...">
+    <select v-model="selectedGenre" @change="fetchMovies">
+        <option value="">Alle Genres</option>
+        <option v-for="genre in genres" :key="genre.id" :value="genre.id">
+          {{ genre.name }}
+        </option>
+      </select>
+      <select v-model="sortOrder">
+        <option value="asc">A - Z</option>
+        <option value="desc">Z - A</option>
+      </select>
+            <button @click="searchMovies" style="padding:10px 20px; margin-left:5px; border:none; border-radius:25px; background:#ffcc00; color:#141e30; font-weight:bold; cursor:pointer;">Suchen</button>
+<button @click="randomMovie" style="padding:10px 20px; margin-left:5px; border:none; border-radius:25px; background:#ff6600; color:#fff; font-weight:bold; cursor:pointer;">
+  Zufallsfilm
+</button>
+  </div>
+
+
+  <div id="movie-container">
+    <div v-for="movie in movies" :key="movie.id" class="movie-card" :class="{ watched: isWatched(movie.id) }" @click="showDetails(movie)">
+      <div class="movie-image-wrapper">
+        <button type="button" class="watched-btn" @click.stop="toggleWatched(movie.id)">
+          {{ isWatched(movie.id) ? '👁️' : '👁️' }}
+        </button>
+        <img :src="getImageUrl(movie.poster_path)" alt="Movie Poster">
+        <span v-if="isWatched(movie.id)" class="watched-overlay-badge">Gesehen</span>
+      </div>
+      <div class="card-title-row">
+        <h3>{{ movie.title }}</h3>
+        <span v-if="isWatched(movie.id)" class="watched-badge">Gesehen</span>
+      </div>
+      <!-- Genre-Badges -->
+      <div class="genre-badges">
+        <span
+          v-for="genreName in sortedGenreNames(movie)"
+          :key="genreName"
+          class="genre-badge"
+        >
+          {{ genreName }}
+        </span>
+      </div>
+    </div>
+
+  </div>
+  
+
+  <button @click="loadMore" class="load-more-btn">Load More</button>
+
+  <!-- Modal -->
+  <div v-if="selectedMovie" class="modal" @click.self="selectedMovie = null">
+    <div class="modal-content">
+      <span class="modal-close" @click="selectedMovie = null">×</span>
+      <img class="modal-image" :src="getImageUrl(selectedMovie.backdrop_path)" alt="Movie Image">
+      <h2>{{ selectedMovie.title }}</h2>
+      <div class="modal-info">
+        <div class="modal-header-row">
+          <p><strong>Genres:</strong></p>
+        </div>
+        <div class="genre-badges modal-genre-badges">
+          <span v-for="genreName in sortedGenreNames(selectedMovie)" :key="genreName" class="genre-badge">
+            {{ genreName }}
+          </span>
+        </div>
+        <button type="button" class="modal-watched-btn" @click="toggleWatched(selectedMovie.id)">
+          {{ isWatched(selectedMovie.id) ? '👁️' : '👁️' }}
+        </button>
+        <div class="trailer-link">
+          <div v-if="trailerLink">
+            <p>Der Trailer wird jetzt als YouTube-Link geöffnet, weil eingebettete Videos manchmal blockiert werden:</p>
+            <a :href="trailerLink" target="_blank" rel="noreferrer noopener">
+              Trailer auf YouTube ansehen
+            </a>
+          </div>
+          <p v-else>Kein Trailer verfügbar.</p>
+        </div>
+
+        <p><strong>Release Date:</strong> {{ selectedMovie.release_date }}</p>
+        <p><strong>Rating:</strong> {{ formatRating(selectedMovie.vote_average) }}/10</p>
+      </div>
+    </div>
+  </div>
+<script>
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.register('sw.js')
+      .then(() => console.log('Service Worker registered'))
+      .catch(error => console.log('Service Worker registration failed:', error));
+  }
+</script>
+
+  <script src="https://unpkg.com/vue@3.4.15/dist/vue.global.js"></script>
+  <script src="script.js"></script>
+</body>
+</html>
