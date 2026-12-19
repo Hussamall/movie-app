@@ -1,50 +1,29 @@
-# 🎬 Movie App (Vue 3 + PWA)
+# Movie App
 
-Eine Web-App zum Durchsuchen und Filtern von Filmen, mit Trailer-Links und Merkliste für gesehene Filme.
-Sie lässt sich wie eine normale App installieren und funktioniert auch offline.
-Die Daten stammen von der [TMDB API](https://www.themoviedb.org/).
+Eine kleine Filmsuche mit der TMDB API. Hab ich gebaut, um Vue 3
+auszuprobieren und mal zu sehen, wie PWAs funktionieren.
 
-## 🚀 Funktionen
+Live: https://hussamall.github.io/movie-app
 
-- 🔎 **Suche** nach Filmen – startet automatisch kurz nach dem Tippen
-- 🎭 **Genre-Filter**, auch zusammen mit der Suche
-- ↕️ **Sortierung** nach Titel (A–Z, Z–A)
-- 🎲 **Zufallsfilm** aus der aktuellen Auswahl
-- 📑 **Mehr laden**, solange es weitere Ergebnisse gibt
-- ℹ️ **Detailansicht** mit Bild, Bewertung, Erscheinungsdatum und Handlung
-- 🎬 **Trailer** als Link zu YouTube
-- ✓ **Gesehen-Liste** – Filme markieren, bleibt im Browser gespeichert
-- 📱 **Installierbar (PWA)** mit eigenem 🎬-Icon
-- 📴 **Offline nutzbar** – zuletzt geladene Filme und Poster bleiben verfügbar
-- 🖥️ **Responsive** – für Desktop und Handy
-- ⌨️ **Tastatur**: Enter öffnet einen Film, Escape schließt die Detailansicht
+![Screenshot](screenshot.png)
 
-## ▶️ Starten
+Man kann Filme suchen, nach Genre filtern, sortieren und Trailer
+auf YouTube öffnen. Installieren geht auch, offline läuft
+aber nur ein Teil.
 
-Die App braucht keinen Build-Schritt, aber einen lokalen Server (der Service Worker läuft nicht beim direkten Öffnen von `index.html`):
+## Starten
 
-```bash
-python3 -m http.server 8000
-```
+Es gibt keinen Build-Schritt, Vue kommt per CDN. Repo klonen, deinen eigenen
+TMDB-Key in `script.js` eintragen und `index.html` über einen lokalen
+Server öffnen (ich nutze Live Server in VS Code).
 
-Dann im Browser `http://localhost:8000` öffnen.
+## Notizen
 
-## 🛠️ Technik
+Der Service Worker hat mich am meisten Zeit gekostet. Am Anfang hat er so
+viel gecacht, dass meine Änderungen gar nicht mehr ankamen und ich dachte,
+mein Code wäre kaputt. Gelöst hab ich's mit einer Versionsnummer im Service Worker:
+Wenn ich sie hochzähle, wirft er den alten Cache weg.
 
-- [Vue 3](https://vuejs.org/) über CDN (Options API)
-- [TMDB API](https://developer.themoviedb.org/docs) für Filme, Genres und Trailer
-- PWA: `manifest.json` und Service Worker (`sw.js`)
-- HTML5, CSS3
-
-## 📁 Dateien
-
-| Datei | Inhalt |
-| --- | --- |
-| `index.html` | Aufbau der Seite |
-| `script.js` | App-Logik (Vue) |
-| `style.css` | Design |
-| `manifest.json` | Name, Farben und Icons für die Installation |
-| `sw.js` | Offline-Speicher (Service Worker) |
-| `icon-192.png`, `icon-512.png` | App-Icons |
-
-> **Hinweis:** Nach Änderungen an `index.html`, `style.css` oder `script.js` die `VERSION` in `sw.js` erhöhen (z. B. `'v1'` → `'v2'`), damit Nutzer die neue Version bekommen.
+Der API-Key steht im Frontend und ist damit öffentlich. Für ein
+Übungsprojekt ist das okay, für was Echtes würde ich einen kleinen Proxy davorsetzen.
+Tests gibt's noch keine.
