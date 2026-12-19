@@ -1,108 +1,142 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="de">
 <head>
-  <link rel="manifest" href="manifest.json">
-  <meta name ="viewport" content="width = device-width, initial-scale=1.0">
-<meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<link rel="apple-touch-icon" href="icon-192.png">
-
   <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#0d0f14">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <link rel="manifest" href="manifest.json">
+  <meta name="apple-mobile-web-app-title" content="MovieApp">
+  <link rel="icon" type="image/png" href="icon-192.png">
+  <link rel="apple-touch-icon" href="icon-192.png">
   <title>Movie App</title>
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
-  <div class="controls">
-    <input type="text" v-model="searchQuery" placeholder="Search for movies...">
-    <select v-model="selectedGenre" @change="fetchMovies">
-        <option value="">Alle Genres</option>
-        <option v-for="genre in genres" :key="genre.id" :value="genre.id">
-          {{ genre.name }}
-        </option>
-      </select>
-      <select v-model="sortOrder">
-        <option value="asc">A - Z</option>
-        <option value="desc">Z - A</option>
-      </select>
-            <button @click="searchMovies" style="padding:10px 20px; margin-left:5px; border:none; border-radius:25px; background:#ffcc00; color:#141e30; font-weight:bold; cursor:pointer;">Suchen</button>
-<button @click="randomMovie" style="padding:10px 20px; margin-left:5px; border:none; border-radius:25px; background:#ff6600; color:#fff; font-weight:bold; cursor:pointer;">
-  Zufallsfilm
-</button>
-  </div>
+  <div id="app" v-cloak>
+    <header class="topbar">
+      <div class="brand">🎬 <span>Movie</span>App</div>
 
-
-  <div id="movie-container">
-    <div v-for="movie in movies" :key="movie.id" class="movie-card" :class="{ watched: isWatched(movie.id) }" @click="showDetails(movie)">
-      <div class="movie-image-wrapper">
-        <button type="button" class="watched-btn" @click.stop="toggleWatched(movie.id)">
-          {{ isWatched(movie.id) ? '👁️' : '👁️' }}
-        </button>
-        <img :src="getImageUrl(movie.poster_path)" alt="Movie Poster">
-        <span v-if="isWatched(movie.id)" class="watched-overlay-badge">Gesehen</span>
-      </div>
-      <div class="card-title-row">
-        <h3>{{ movie.title }}</h3>
-        <span v-if="isWatched(movie.id)" class="watched-badge">Gesehen</span>
-      </div>
-      <!-- Genre-Badges -->
-      <div class="genre-badges">
-        <span
-          v-for="genreName in sortedGenreNames(movie)"
-          :key="genreName"
-          class="genre-badge"
-        >
-          {{ genreName }}
-        </span>
-      </div>
-    </div>
-
-  </div>
-  
-
-  <button @click="loadMore" class="load-more-btn">Load More</button>
-
-  <!-- Modal -->
-  <div v-if="selectedMovie" class="modal" @click.self="selectedMovie = null">
-    <div class="modal-content">
-      <span class="modal-close" @click="selectedMovie = null">×</span>
-      <img class="modal-image" :src="getImageUrl(selectedMovie.backdrop_path)" alt="Movie Image">
-      <h2>{{ selectedMovie.title }}</h2>
-      <div class="modal-info">
-        <div class="modal-header-row">
-          <p><strong>Genres:</strong></p>
+      <div class="controls">
+        <div class="search">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 2a8 8 0 0 1 6.32 12.9l5.39 5.4-1.41 1.4-5.4-5.39A8 8 0 1 1 10 2zm0 2a6 6 0 1 0 0 12 6 6 0 0 0 0-12z"/></svg>
+          <input
+            type="search"
+            v-model="searchQuery"
+            @keydown.enter="searchNow"
+            placeholder="Filme suchen …"
+            aria-label="Filme suchen">
         </div>
-        <div class="genre-badges modal-genre-badges">
-          <span v-for="genreName in sortedGenreNames(selectedMovie)" :key="genreName" class="genre-badge">
-            {{ genreName }}
-          </span>
-        </div>
-        <button type="button" class="modal-watched-btn" @click="toggleWatched(selectedMovie.id)">
-          {{ isWatched(selectedMovie.id) ? '👁️' : '👁️' }}
-        </button>
-        <div class="trailer-link">
-          <div v-if="trailerLink">
-            <p>Der Trailer wird jetzt als YouTube-Link geöffnet, weil eingebettete Videos manchmal blockiert werden:</p>
-            <a :href="trailerLink" target="_blank" rel="noreferrer noopener">
-              Trailer auf YouTube ansehen
-            </a>
+
+        <select v-model="selectedGenre" aria-label="Genre">
+          <option value="">Alle Genres</option>
+          <option v-for="genre in genres" :key="genre.id" :value="genre.id">{{ genre.name }}</option>
+        </select>
+
+        <select v-model="sortOrder" aria-label="Sortierung">
+          <option value="asc">Titel A – Z</option>
+          <option value="desc">Titel Z – A</option>
+        </select>
+
+        <button type="button" class="btn btn-primary" @click="searchNow">Suchen</button>
+        <button type="button" class="btn btn-ghost" @click="randomMovie">🎲 Zufallsfilm</button>
+      </div>
+    </header>
+
+    <main>
+      <p v-if="error" class="state state-error">{{ error }}</p>
+
+      <div class="grid">
+        <article
+          v-for="movie in visibleMovies"
+          :key="movie.id"
+          class="card"
+          :class="{ watched: isWatched(movie.id) }"
+          tabindex="0"
+          @click="showDetails(movie)"
+          @keydown.enter="showDetails(movie)">
+          <div class="poster">
+            <img :src="getImageUrl(movie.poster_path)" :alt="'Poster: ' + movie.title" loading="lazy">
+            <span class="rating">★ {{ formatRating(movie.vote_average) }}</span>
+            <button
+              type="button"
+              class="watched-btn"
+              :class="{ active: isWatched(movie.id) }"
+              :aria-pressed="isWatched(movie.id)"
+              :title="isWatched(movie.id) ? 'Als ungesehen markieren' : 'Als gesehen markieren'"
+              @click.stop="toggleWatched(movie.id)"
+              @keydown.enter.stop>
+              {{ isWatched(movie.id) ? '✓' : '+' }}
+            </button>
+            <span v-if="isWatched(movie.id)" class="watched-label">Gesehen</span>
           </div>
-          <p v-else>Kein Trailer verfügbar.</p>
-        </div>
+          <div class="card-body">
+            <h3>{{ movie.title }}</h3>
+            <p class="year">{{ year(movie.release_date) }}</p>
+            <div class="chips">
+              <span v-for="name in sortedGenreNames(movie)" :key="name" class="chip">{{ name }}</span>
+            </div>
+          </div>
+        </article>
+      </div>
 
-        <p><strong>Release Date:</strong> {{ selectedMovie.release_date }}</p>
-        <p><strong>Rating:</strong> {{ formatRating(selectedMovie.vote_average) }}/10</p>
+      <p v-if="loading" class="state"><span class="spinner"></span> Lädt …</p>
+
+      <div v-else-if="!error && visibleMovies.length === 0" class="state state-empty">
+        <p>😕 Keine Filme gefunden.</p>
+        <p v-if="hasMore" class="hint">Auf den nächsten Seiten könnten noch Treffer sein.</p>
+      </div>
+
+      <div class="more" v-if="hasMore && !loading">
+        <button type="button" class="btn btn-outline" @click="loadMore">Mehr laden</button>
+      </div>
+    </main>
+
+    <!-- Detail-Fenster -->
+    <div v-if="selectedMovie" class="modal" @click.self="closeDetails" role="dialog" aria-modal="true" :aria-label="selectedMovie.title">
+      <div class="modal-content">
+        <button type="button" class="modal-close" @click="closeDetails" aria-label="Schließen">×</button>
+        <div class="modal-hero">
+          <img :src="getImageUrl(selectedMovie.backdrop_path || selectedMovie.poster_path, 'w780')" :alt="selectedMovie.title">
+        </div>
+        <div class="modal-body">
+          <h2>{{ selectedMovie.title }}</h2>
+          <div class="meta">
+            <span>★ {{ formatRating(selectedMovie.vote_average) }}/10</span>
+            <span v-if="selectedMovie.release_date">{{ formatDate(selectedMovie.release_date) }}</span>
+          </div>
+          <div class="chips">
+            <span v-for="name in sortedGenreNames(selectedMovie)" :key="name" class="chip">{{ name }}</span>
+          </div>
+          <p v-if="selectedMovie.overview" class="overview">{{ selectedMovie.overview }}</p>
+
+          <div class="modal-actions">
+            <a v-if="trailerLink" :href="trailerLink" target="_blank" rel="noreferrer noopener" class="btn btn-primary">▶ Trailer auf YouTube</a>
+            <span v-else-if="trailerLoading" class="muted">Trailer wird gesucht …</span>
+            <span v-else class="muted">Kein Trailer verfügbar.</span>
+
+            <button
+              type="button"
+              class="btn"
+              :class="isWatched(selectedMovie.id) ? 'btn-success' : 'btn-outline'"
+              :aria-pressed="isWatched(selectedMovie.id)"
+              @click="toggleWatched(selectedMovie.id)">
+              {{ isWatched(selectedMovie.id) ? '✓ Gesehen' : '+ Als gesehen markieren' }}
+            </button>
+          </div>
+        </div>
       </div>
     </div>
   </div>
-<script>
-  if ('serviceWorker' in navigator) {
-    navigator.serviceWorker.register('sw.js')
-      .then(() => console.log('Service Worker registered'))
-      .catch(error => console.log('Service Worker registration failed:', error));
-  }
-</script>
 
-  <script src="https://unpkg.com/vue@3.4.15/dist/vue.global.js"></script>
+  <script src="https://unpkg.com/vue@3.4.15/dist/vue.global.prod.js"></script>
   <script src="script.js"></script>
+  <script>
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.register('sw.js')
+        .catch(error => console.log('Service Worker registration failed:', error));
+    }
+  </script>
 </body>
 </html>

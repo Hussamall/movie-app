@@ -1,44 +1,84 @@
 const { createApp } = Vue;
 
+const PLACEHOLDER = 'data:image/svg+xml;utf8,' + encodeURIComponent(
+  '<svg xmlns="http://www.w3.org/2000/svg" width="500" height="750" viewBox="0 0 500 750">' +
+  '<rect width="100%" height="100%" fill="#1b1f2a"/>' +
+  '<text x="50%" y="50%" fill="#5b6275" font-family="sans-serif" font-size="32" text-anchor="middle">Kein Bild</text></svg>'
+);
+
 createApp({
   data() {
     return {
       apiKey: '6c9c2669d3065c9fd5b3a21a6e768158',
       apiUrl: 'https://api.themoviedb.org/3',
-      imageBase: 'https://image.tmdb.org/t/p/w500',
+      imageBase: 'https://image.tmdb.org/t/p/',
       movies: [],
       genres: [],
       selectedMovie: null,
       selectedGenre: '',
       searchQuery: '',
-      sortOrder: 'asc', // Neu
+      sortOrder: 'asc',
       trailerLink: null,
+      trailerLoading: false,
       watchedMovies: [],
-      page: 1
+      page: 1,
+      totalPages: 1,
+      loading: false,
+      error: null,
+      requestId: 0,
+      debounceTimer: null
     };
+  },
+  computed: {
+    // TMDB-Suche kennt keinen Genre-Filter, deshalb wird bei Suche + Genre hier gefiltert.
+    visibleMovies() {
+      const genre = Number(this.selectedGenre);
+      if (this.searchQuery.trim() && genre) {
+        return this.movies.filter(m => m.genre_ids?.includes(genre));
+      }
+      return this.movies;
+    },
+    hasMore() {
+      return this.page < this.totalPages;
+    }
   },
   mounted() {
     this.loadWatchedMovies();
     this.fetchGenres();
     this.fetchMovies();
+    document.addEventListener('keydown', this.onKeydown);
+  },
+  beforeUnmount() {
+    document.removeEventListener('keydown', this.onKeydown);
   },
   watch: {
     searchQuery() {
-      this.resetAndFetch();
+      clearTimeout(this.debounceTimer);
+      this.debounceTimer = setTimeout(() => this.resetAndFetch(), 400);
     },
     selectedGenre() {
       this.resetAndFetch();
     },
     sortOrder() {
       this.sortMovies();
+    },
+    selectedMovie(movie) {
+      document.body.classList.toggle('no-scroll', !!movie);
     }
   },
   methods: {
+    onKeydown(e) {
+      if (e.key === 'Escape' && this.selectedMovie) this.closeDetails();
+    },
     resetAndFetch() {
+      clearTimeout(this.debounceTimer);
       this.page = 1;
+      this.totalPages = 1;
       this.movies = [];
-      this.trailerLink = null;
       this.fetchMovies();
+    },
+    searchNow() {
+      this.resetAndFetch();
     },
     loadWatchedMovies() {
       try {
@@ -68,85 +108,93 @@ createApp({
       try {
         const res = await fetch(`${this.apiUrl}/genre/movie/list?api_key=${this.apiKey}&language=en-US`);
         const data = await res.json();
-        this.genres = data.genres.sort((a, b) => a.name.localeCompare(b.name));
+        this.genres = (data.genres || []).sort((a, b) => a.name.localeCompare(b.name));
       } catch (err) {
         console.error('Error fetching genres:', err);
       }
     },
     async fetchMovies() {
-      let endpoint = '';
-
-      if (this.searchQuery.trim()) {
-        endpoint = `/search/movie?api_key=${this.apiKey}&language=en-US&query=${this.searchQuery.trim()}&page=${this.page}`;
+      const params = new URLSearchParams({ api_key: this.apiKey, language: 'en-US', page: this.page });
+      const query = this.searchQuery.trim();
+      let path;
+      if (query) {
+        path = '/search/movie';
+        params.set('query', query);
       } else if (this.selectedGenre) {
-        endpoint = `/discover/movie?api_key=${this.apiKey}&language=en-US&with_genres=${this.selectedGenre}&page=${this.page}`;
+        path = '/discover/movie';
+        params.set('with_genres', this.selectedGenre);
       } else {
-        endpoint = `/movie/popular?api_key=${this.apiKey}&language=en-US&page=${this.page}`;
+        path = '/movie/popular';
       }
 
+      // Nur die Antwort der neuesten Anfrage verwenden (verhindert veraltete Ergebnisse).
+      const id = ++this.requestId;
+      this.loading = true;
+      this.error = null;
       try {
-        const res = await fetch(this.apiUrl + endpoint);
+        const res = await fetch(`${this.apiUrl}${path}?${params}`);
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const data = await res.json();
-        if (this.page === 1) {
-          this.movies = data.results;
-        } else {
-         this.movies.push(...data.results);
-        }
-        this.sortMovies(); // sortieren nach jedem Fetch
+        if (id !== this.requestId) return;
+
+        const known = new Set(this.movies.map(m => m.id));
+        const fresh = (data.results || []).filter(m => !known.has(m.id));
+        this.movies = this.page === 1 ? fresh : [...this.movies, ...fresh];
+        this.totalPages = Math.min(data.total_pages || 1, 500);
+        this.sortMovies();
       } catch (err) {
+        if (id !== this.requestId) return;
         console.error('Error fetching movies:', err);
+        this.error = navigator.onLine
+          ? 'Filme konnten nicht geladen werden. Bitte später erneut versuchen.'
+          : 'Du bist offline – diese Filme sind noch nicht gespeichert.';
+      } finally {
+        if (id === this.requestId) this.loading = false;
       }
-    },
-    searchMovies() {
-      this.resetAndFetch();
-    },
-    randomMovie() {
-  if (this.movies.length === 0) {
-    alert("Keine Filme für das gewählte Genre gefunden.");
-    return;
-  }
-  const randomIndex = Math.floor(Math.random() * this.movies.length);
-  const movie = this.movies[randomIndex];
-  this.showDetails(movie);
-},
-    sortMovies() {
-      this.movies.sort((a, b) => {
-        const titleA = a.title?.toLowerCase() || '';
-        const titleB = b.title?.toLowerCase() || '';
-        if (this.sortOrder === 'asc') {
-          return titleA.localeCompare(titleB);
-        } else {
-          return titleB.localeCompare(titleA);
-        }
-      });
     },
     loadMore() {
+      if (this.loading || !this.hasMore) return;
       this.page++;
       this.fetchMovies();
     },
-    searchMovies() {
-      this.resetAndFetch();
+    randomMovie() {
+      const list = this.visibleMovies;
+      if (list.length === 0) {
+        alert('Keine Filme für die aktuelle Auswahl gefunden.');
+        return;
+      }
+      this.showDetails(list[Math.floor(Math.random() * list.length)]);
     },
-    getImageUrl(path) {
-      return path ? `${this.imageBase}${path}` : 'https://via.placeholder.com/500x750?text=No+Image';
+    sortMovies() {
+      const dir = this.sortOrder === 'asc' ? 1 : -1;
+      this.movies.sort((a, b) => dir * (a.title || '').toLowerCase().localeCompare((b.title || '').toLowerCase()));
+    },
+    getImageUrl(path, size = 'w500') {
+      return path ? `${this.imageBase}${size}${path}` : PLACEHOLDER;
     },
     async showDetails(movie) {
       this.selectedMovie = movie;
+      this.trailerLink = null;
+      this.trailerLoading = true;
       const trailer = await this.fetchTrailer(movie.id);
-      this.trailerLink = trailer?.viewUrl || null;
+      // Inzwischen anderer Film geöffnet? Dann diesen Trailer verwerfen.
+      if (this.selectedMovie !== movie) return;
+      this.trailerLink = trailer;
+      this.trailerLoading = false;
+    },
+    closeDetails() {
+      this.selectedMovie = null;
+      this.trailerLink = null;
+      this.trailerLoading = false;
     },
     async fetchTrailer(movieId) {
       try {
-        const response = await fetch(`${this.apiUrl}/movie/${movieId}/videos?api_key=${this.apiKey}&language=en-US`);
-        const data = await response.json();
-        const trailer = data.results.find(video => video.type === 'Trailer' && video.site === 'YouTube')
-          || data.results.find(video => video.site === 'YouTube');
-        if (!trailer) {
-          return null;
-        }
-        return {
-          viewUrl: `https://www.youtube.com/watch?v=${trailer.key}`
-        };
+        const res = await fetch(`${this.apiUrl}/movie/${movieId}/videos?api_key=${this.apiKey}&language=en-US`);
+        const data = await res.json();
+        const videos = data.results || [];
+        const trailer = videos.find(v => v.type === 'Trailer' && v.site === 'YouTube')
+          || videos.find(v => v.site === 'YouTube');
+        return trailer ? `https://www.youtube.com/watch?v=${trailer.key}` : null;
       } catch (err) {
         console.error('Error fetching trailer:', err);
         return null;
@@ -157,13 +205,20 @@ createApp({
       return genre ? genre.name : '';
     },
     sortedGenreNames(movie) {
-      return movie.genre_ids
+      return (movie.genre_ids || [])
         .map(id => this.genreNameById(id))
         .filter(Boolean)
         .sort((a, b) => a.localeCompare(b));
     },
     formatRating(value) {
-      return value != null ? value.toFixed(1) : 'N/A';
+      return value ? value.toFixed(1) : '–';
+    },
+    year(date) {
+      return date ? date.slice(0, 4) : '';
+    },
+    formatDate(date) {
+      const d = new Date(date);
+      return isNaN(d) ? date : d.toLocaleDateString('de-DE', { day: '2-digit', month: 'long', year: 'numeric' });
     }
   }
-}).mount('body');
+}).mount('#app');
