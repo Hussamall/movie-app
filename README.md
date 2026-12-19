@@ -27,3 +27,5 @@ Wenn ich sie hochzähle, wirft er den alten Cache weg.
 Der API-Key steht im Frontend und ist damit öffentlich. Für ein
 Übungsprojekt ist das okay, für was Echtes würde ich einen kleinen Proxy davorsetzen.
 Tests gibt's noch keine.
+
+Neues dunkles Design, ein paar Bugs bei Suche und Trailer gefixt und die App ist jetzt als PWA installierbar.
