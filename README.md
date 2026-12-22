@@ -8,7 +8,8 @@ Live: https://hussamall.github.io/movie-app
 ![Screenshot](screenshot.png)
 
 Man kann Filme suchen, nach Genre filtern, sortieren und Trailer
-auf YouTube öffnen. Installieren geht auch, offline läuft
+auf YouTube öffnen. Filme lassen sich als gesehen markieren oder mit ♡ auf die
+Wunschliste setzen (gespeichert im Browser). Installieren geht auch, offline läuft
 aber nur ein Teil.
 
 ## Starten

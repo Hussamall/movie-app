@@ -41,11 +41,18 @@
 
         <button type="button" class="btn btn-primary" @click="searchNow">Suchen</button>
         <button type="button" class="btn btn-ghost" @click="randomMovie">🎲 Zufallsfilm</button>
+        <button
+          type="button"
+          class="btn btn-ghost wishlist-toggle"
+          :class="{ active: showWishlist }"
+          :aria-pressed="showWishlist"
+          @click="showWishlist = !showWishlist">♥ Wunschliste ({{ wishlist.length }})</button>
       </div>
     </header>
 
     <main>
-      <p v-if="error" class="state state-error">{{ error }}</p>
+      <h1 v-if="showWishlist" class="list-title">Meine Wunschliste</h1>
+      <p v-if="error && !showWishlist" class="state state-error">{{ error }}</p>
 
       <div class="grid">
         <article
@@ -69,6 +76,15 @@
               @keydown.enter.stop>
               {{ isWatched(movie.id) ? '✓' : '+' }}
             </button>
+            <button
+              type="button"
+              class="watched-btn wish-btn"
+              :class="{ active: isWished(movie.id) }"
+              :aria-pressed="isWished(movie.id)"
+              :aria-label="'Wunschliste: ' + movie.title"
+              :title="isWished(movie.id) ? 'Von der Wunschliste entfernen' : 'Auf die Wunschliste'"
+              @click.stop="toggleWishlist(movie)"
+              @keydown.enter.stop>{{ isWished(movie.id) ? '♥' : '♡' }}</button>
             <span v-if="isWatched(movie.id)" class="watched-label">Gesehen</span>
           </div>
           <div class="card-body">
@@ -81,9 +97,18 @@
         </article>
       </div>
 
-      <p v-if="loading" class="state"><span class="spinner"></span> Lädt …</p>
+      <div v-if="showWishlist && visibleMovies.length === 0" class="state state-empty">
+        <template v-if="wishlist.length === 0">
+          <p>Deine Wunschliste ist noch leer.</p>
+          <p class="hint">Tippe bei einem Film auf ♡, um ihn hier zu merken.</p>
+          <button type="button" class="btn btn-outline" @click="showWishlist = false">Filme ansehen</button>
+        </template>
+        <p v-else>Kein Film auf deiner Wunschliste passt zur Suche.</p>
+      </div>
 
-      <div v-else-if="!error && visibleMovies.length === 0" class="state state-empty">
+      <p v-if="loading && !showWishlist" class="state"><span class="spinner"></span> Lädt …</p>
+
+      <div v-else-if="!showWishlist && !error && visibleMovies.length === 0" class="state state-empty">
         <p>😕 Keine Filme gefunden.</p>
         <p v-if="hasMore" class="hint">Auf den nächsten Seiten könnten noch Treffer sein.</p>
       </div>
@@ -115,6 +140,15 @@
             <a v-if="trailerLink" :href="trailerLink" target="_blank" rel="noreferrer noopener" class="btn btn-primary">▶ Trailer auf YouTube</a>
             <span v-else-if="trailerLoading" class="muted">Trailer wird gesucht …</span>
             <span v-else class="muted">Kein Trailer verfügbar.</span>
+
+            <button
+              type="button"
+              class="btn"
+              :class="isWished(selectedMovie.id) ? 'btn-wished' : 'btn-outline'"
+              :aria-pressed="isWished(selectedMovie.id)"
+              @click="toggleWishlist(selectedMovie)">
+              {{ isWished(selectedMovie.id) ? '♥ Auf der Wunschliste' : '♡ Auf die Wunschliste' }}
+            </button>
 
             <button
               type="button"

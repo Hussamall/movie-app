@@ -1,6 +1,6 @@
 // Version erhöhen, wenn sich index.html, style.css oder script.js ändern,
 // damit Nutzer die neue Version bekommen.
-const VERSION = 'v1';
+const VERSION = 'v2';
 const SHELL_CACHE = `shell-${VERSION}`;
 const DATA_CACHE = 'tmdb-data';
 const IMAGE_CACHE = 'tmdb-images';

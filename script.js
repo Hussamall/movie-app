@@ -21,6 +21,8 @@ createApp({
       trailerLink: null,
       trailerLoading: false,
       watchedMovies: [],
+      wishlist: [],
+      showWishlist: false,
       page: 1,
       totalPages: 1,
       loading: false,
@@ -33,17 +35,24 @@ createApp({
     // TMDB-Suche kennt keinen Genre-Filter, deshalb wird bei Suche + Genre hier gefiltert.
     visibleMovies() {
       const genre = Number(this.selectedGenre);
+      if (this.showWishlist) {
+        const query = this.searchQuery.trim().toLowerCase();
+        return this.sortByTitle(this.wishlist.filter(m =>
+          (!genre || m.genre_ids?.includes(genre)) && (m.title || '').toLowerCase().includes(query)
+        ));
+      }
       if (this.searchQuery.trim() && genre) {
         return this.movies.filter(m => m.genre_ids?.includes(genre));
       }
       return this.movies;
     },
     hasMore() {
-      return this.page < this.totalPages;
+      return !this.showWishlist && this.page < this.totalPages;
     }
   },
   mounted() {
     this.loadWatchedMovies();
+    this.loadWishlist();
     this.fetchGenres();
     this.fetchMovies();
     document.addEventListener('keydown', this.onKeydown);
@@ -96,6 +105,8 @@ createApp({
       const index = this.watchedMovies.indexOf(movieId);
       if (index === -1) {
         this.watchedMovies.push(movieId);
+        // Gesehen heißt: Wunsch erfüllt.
+        this.removeFromWishlist(movieId);
       } else {
         this.watchedMovies.splice(index, 1);
       }
@@ -103,6 +114,36 @@ createApp({
     },
     isWatched(movieId) {
       return this.watchedMovies.includes(movieId);
+    },
+    loadWishlist() {
+      try {
+        const saved = JSON.parse(localStorage.getItem('wishlist'));
+        this.wishlist = Array.isArray(saved) ? saved.filter(m => m && m.id) : [];
+      } catch (err) {
+        console.error('Error loading wishlist:', err);
+        this.wishlist = [];
+      }
+    },
+    saveWishlist() {
+      localStorage.setItem('wishlist', JSON.stringify(this.wishlist));
+    },
+    // Speichert die Filmdaten mit, damit die Liste ohne neue Anfrage und offline funktioniert.
+    toggleWishlist(movie) {
+      if (this.isWished(movie.id)) {
+        this.removeFromWishlist(movie.id);
+        return;
+      }
+      const { id, title, poster_path, backdrop_path, genre_ids, vote_average, release_date, overview } = movie;
+      this.wishlist.push({ id, title, poster_path, backdrop_path, genre_ids, vote_average, release_date, overview });
+      this.saveWishlist();
+    },
+    removeFromWishlist(movieId) {
+      if (!this.isWished(movieId)) return;
+      this.wishlist = this.wishlist.filter(m => m.id !== movieId);
+      this.saveWishlist();
+    },
+    isWished(movieId) {
+      return this.wishlist.some(m => m.id === movieId);
     },
     async fetchGenres() {
       try {
@@ -166,8 +207,11 @@ createApp({
       this.showDetails(list[Math.floor(Math.random() * list.length)]);
     },
     sortMovies() {
+      this.movies = this.sortByTitle(this.movies);
+    },
+    sortByTitle(list) {
       const dir = this.sortOrder === 'asc' ? 1 : -1;
-      this.movies.sort((a, b) => dir * (a.title || '').toLowerCase().localeCompare((b.title || '').toLowerCase()));
+      return [...list].sort((a, b) => dir * (a.title || '').toLowerCase().localeCompare((b.title || '').toLowerCase()));
     },
     getImageUrl(path, size = 'w500') {
       return path ? `${this.imageBase}${size}${path}` : PLACEHOLDER;

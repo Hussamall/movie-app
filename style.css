@@ -9,6 +9,7 @@
   --accent: #f5c518;
   --accent-hover: #ffd84d;
   --success: #22c55e;
+  --wish: #e11d48;
   --radius: 14px;
 }
 
@@ -286,6 +287,33 @@ main {
   background: var(--success);
   border-color: var(--success);
   font-size: 16px;
+}
+
+/* ====== Wunschliste ====== */
+.wish-btn {
+  top: 52px;
+}
+
+.watched-btn.wish-btn.active {
+  background: var(--wish);
+  border-color: var(--wish);
+  font-size: 18px;
+}
+
+.btn-wished,
+.wishlist-toggle.active {
+  background: rgba(244, 63, 94, 0.15);
+  color: #fb7185;
+  border-color: rgba(244, 63, 94, 0.5);
+}
+
+.list-title {
+  margin: 0 0 20px;
+  font-size: 24px;
+}
+
+.state .btn {
+  margin-top: 16px;
 }
 
 .watched-label {
